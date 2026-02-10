@@ -31,7 +31,14 @@ public class Controlador {
     public void initialize() {
         colId.setCellValueFactory(new PropertyValueFactory<>("id"));
         colNombre.setCellValueFactory(new PropertyValueFactory<>("nombre"));
-        colDireccion.setCellValueFactory(new PropertyValueFactory<>("direccion"));
+        //lista de direcciones
+        colDireccion.setCellValueFactory(cellData -> {
+    List<String> dirs = cellData.getValue().getDirecciones();
+    if (dirs != null && !dirs.isEmpty()) {
+        return new javafx.beans.property.SimpleStringProperty(String.join(" | ", dirs));
+    }
+    return new javafx.beans.property.SimpleStringProperty("");
+});
         colTelefonos.setCellValueFactory(cellData -> {
         List<String> tels = cellData.getValue().getTelefonos();
         if (tels != null && !tels.isEmpty()) {

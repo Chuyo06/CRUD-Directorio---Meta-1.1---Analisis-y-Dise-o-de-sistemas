@@ -12,9 +12,10 @@ import javafx.stage.Stage;
 
 public class FormularioControlodar { 
     @FXML private TextField txtNombre;
-    @FXML private TextField txtDireccion;
     
+@FXML private VBox vboxDirecciones;
 @FXML private VBox vboxTelefonos;
+private List<TextField> listaInputsDirecciones = new ArrayList<>();
 private List<TextField> listaInputsTels = new ArrayList<>(); 
     
     private PersonaDatos personaNueva = new PersonaDatos();
@@ -26,8 +27,11 @@ private List<TextField> listaInputsTels = new ArrayList<>();
     this.personaSeleccionada = p;
     this.esEdicion = true;
     txtNombre.setText(p.getNombre());
-    txtDireccion.setText(p.getDireccion());
-
+if (p.getDirecciones() != null) {
+            for (String dir : p.getDirecciones()) {
+                agregarCampoDireccionVisual(dir);
+            }
+        }
     if (p.getTelefonos() != null) {
         for (String tel : p.getTelefonos()) {
             TextField tf = new TextField(tel);
@@ -43,7 +47,14 @@ public void guardarDesdeModal(ActionEvent event) {
 
     if (esEdicion) {
     personaSeleccionada.setNombre(txtNombre.getText());
-    personaSeleccionada.setDireccion(txtDireccion.getText());
+
+    personaSeleccionada.getDirecciones().clear(); 
+            for (TextField tf : listaInputsDirecciones) {
+                String dir = tf.getText().trim();
+                if (!dir.isEmpty()) {
+                    personaSeleccionada.setDireccion(dir);
+                }
+            }
 
     // Limpiamos la lista vieja para poner los nuevos de los inputs dinámicos
     personaSeleccionada.getTelefonos().clear(); 
@@ -58,20 +69,41 @@ public void guardarDesdeModal(ActionEvent event) {
         cancelar(event);
     }
     } else {
-        // Lógica de insertar que ya tenías...
-        Persona p = new Persona(txtNombre.getText(), txtDireccion.getText());
+        Persona p = new Persona(txtNombre.getText());
         
         p.getTelefonos().clear(); // Si es edición
-for (TextField tf : listaInputsTels) {
+        p.getDirecciones().clear();
+        for (TextField tf : listaInputsTels) {
     String num = tf.getText().trim();
     if (!num.isEmpty()) {
         p.setTelefono(num); // Se añade a la lista del objeto Persona
     }
 }
+for (TextField tf : listaInputsDirecciones) {
+                String dir = tf.getText().trim();
+                if (!dir.isEmpty()) {
+                    p.setDireccion(dir);
+                }
+            }
 
         if (personaNueva.insertar(p)) cancelar(event);
     }
 }
+
+@FXML
+    public void agregarCampoDireccion() {
+        agregarCampoDireccionVisual("");
+    }
+
+    private void agregarCampoDireccionVisual(String valor) {
+        TextField nuevoCampo = new TextField(valor);
+        nuevoCampo.setPromptText("Ingrese dirección");
+        nuevoCampo.setMaxWidth(300.0);
+        
+        vboxDirecciones.getChildren().add(nuevoCampo);
+        listaInputsDirecciones.add(nuevoCampo);
+        vboxDirecciones.layout();
+    }
 
 @FXML
 public void agregarCampoTelefono() {

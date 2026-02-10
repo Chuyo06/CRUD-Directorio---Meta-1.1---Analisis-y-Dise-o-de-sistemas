@@ -8,28 +8,49 @@ public class PersonaDatos {
 
     //Crear una persona con su informacion en la BD
     public boolean insertar(Persona persona) {
-        String sqlQueryP = "INSERT INTO Personas (nombre, direccion) VALUES (?, ?)";
+        String sqlQueryP = "INSERT INTO Personas (nombre) VALUES (?)";
         String sqlQueryT = "INSERT INTO Telefonos (telefono, id_persona) VALUES (?, ?)";
+        String sqlQueryPD = "INSERT INTO Personas_Direcciones (id_persona, id_direccion) VALUES (?, ?)";
 
         try (Connection con = Conexion.getConexion()) {
             con.setAutoCommit(false); 
 
             PreparedStatement psP = con.prepareStatement(sqlQueryP, Statement.RETURN_GENERATED_KEYS);
             psP.setString(1, persona.getNombre());
-            psP.setString(2, persona.getDireccion());
             psP.executeUpdate();
 
             // Obtener id
             ResultSet rs = psP.getGeneratedKeys();
-            int idGenerado = rs.next() ? rs.getInt(1) : 0;
+            int idPersona = rs.next() ? rs.getInt(1) : 0;
 
-            PreparedStatement psT = con.prepareStatement(sqlQueryT);
-            for (String tel : persona.getTelefonos()) {
-                psT.setString(1, tel);
-                psT.setInt(2, idGenerado);
-                psT.addBatch();
+            if(idPersona == 0)
+            {
+                con.rollback();
+                return false;
             }
-            psT.executeBatch();
+            if (!persona.getTelefonos().isEmpty()) {
+                try (PreparedStatement psT = con.prepareStatement(sqlQueryT)) {
+                    for (String tel : persona.getTelefonos()) {
+                        psT.setString(1, tel);
+                        psT.setInt(2, idPersona);
+                        psT.addBatch();
+                    }
+                    psT.executeBatch();
+                }
+            }
+
+            if (!persona.getDirecciones().isEmpty()) {
+                try (PreparedStatement psRel = con.prepareStatement(sqlQueryPD)) {
+                    for (String dir : persona.getDirecciones()) {
+                        int idDireccion = obtenerOInsertarDireccion(con, dir);
+                        
+                        psRel.setInt(1, idPersona);
+                        psRel.setInt(2, idDireccion);
+                        psRel.addBatch();
+                    }
+                    psRel.executeBatch();
+                }
+            }
 
             con.commit();
             return true;
@@ -48,18 +69,10 @@ public List<Persona> listarTodo() {
          ResultSet rs = st.executeQuery(sql)) {
         
 while (rs.next()) {
-    Persona p = new Persona(rs.getString("nombre"), rs.getString("direccion"));
+    Persona p = new Persona(rs.getString("nombre"));
     p.setId(rs.getInt("id")); 
-    
-    String sqlT = "SELECT telefono FROM Telefonos WHERE id_persona = ?";
-    try (PreparedStatement psT = con.prepareStatement(sqlT)) {
-        psT.setInt(1, p.getId()); 
-        try (ResultSet rsT = psT.executeQuery()) {
-            while (rsT.next()) {
-                p.setTelefono(rsT.getString("telefono"));
-            }
-        }
-    }
+    cargarTelefonos(con, p);
+    cargarDirecciones(con, p);
     lista.add(p);
 }
     } catch (SQLException e) { e.printStackTrace(); }
@@ -67,17 +80,18 @@ while (rs.next()) {
 }
     //Actualizar alguna persona mediante su id en la BD
     public boolean actualizar(Persona p) {
-    String sqlUpdateP = "UPDATE Personas SET nombre = ?, direccion = ? WHERE id = ?";
+    String sqlUpdateP = "UPDATE Personas SET nombre = ? WHERE id = ?";
     String sqlDeleteT = "DELETE FROM Telefonos WHERE id_persona = ?";
+    String sqlDeleteRelD = "DELETE FROM Personas_Direcciones WHERE id_persona = ?";
     String sqlInsertT = "INSERT INTO Telefonos (telefono, id_persona) VALUES (?, ?)";
+    String sqlInsertRelD = "INSERT INTO Personas_Direcciones (id_persona, id_direccion) VALUES (?, ?)";
 
     try (Connection con = Conexion.getConexion()) {
         con.setAutoCommit(false); 
 
         try (PreparedStatement psP = con.prepareStatement(sqlUpdateP)) {
             psP.setString(1, p.getNombre());
-            psP.setString(2, p.getDireccion());
-            psP.setInt(3, p.getId());
+            psP.setInt(2, p.getId());
             psP.executeUpdate();
         }
 
@@ -85,7 +99,10 @@ while (rs.next()) {
             psD.setInt(1, p.getId());
             psD.executeUpdate();
         }
-
+        try (PreparedStatement ps = con.prepareStatement(sqlDeleteRelD)) {
+                ps.setInt(1, p.getId());
+                ps.executeUpdate();
+            }
         try (PreparedStatement psI = con.prepareStatement(sqlInsertT)) {
             for (String tel : p.getTelefonos()) {
                 psI.setString(1, tel);
@@ -94,6 +111,16 @@ while (rs.next()) {
             }
             psI.executeBatch();
         }
+
+        try (PreparedStatement ps = con.prepareStatement(sqlInsertRelD)) {
+                for (String dir : p.getDirecciones()) {
+                    int idDir = obtenerOInsertarDireccion(con, dir);
+                    ps.setInt(1, p.getId());
+                    ps.setInt(2, idDir);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
 
         con.commit();
         return true;
@@ -115,5 +142,52 @@ while (rs.next()) {
             {
                 return false;
             }
+    }
+
+    private int obtenerOInsertarDireccion(Connection con, String calle) throws SQLException {
+        String sqlBuscar = "SELECT id FROM Direcciones WHERE calle = ?";
+        try (PreparedStatement ps = con.prepareStatement(sqlBuscar)) {
+            ps.setString(1, calle);
+            ResultSet rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt("id"); // Ya existe, retornar ID
+            }
+        }
+
+        String sqlInsertar = "INSERT INTO Direcciones (calle) VALUES (?)";
+        try (PreparedStatement ps = con.prepareStatement(sqlInsertar, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, calle);
+            ps.executeUpdate();
+            ResultSet rs = ps.getGeneratedKeys();
+            if (rs.next()) {
+                return rs.getInt(1); // Retornar nuevo ID
+            }
+        }
+        throw new SQLException("Error con direccionn");
+    }
+
+    private void cargarTelefonos(Connection con, Persona p) throws SQLException {
+        String sql = "SELECT telefono FROM Telefonos WHERE id_persona = ?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, p.getId());
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                p.setTelefono(rs.getString("telefono"));
+            }
+        }
+    }
+
+    private void cargarDirecciones(Connection con, Persona p) throws SQLException {
+        //obtener la dreccion con la tabla creada de la relacion persona-direccion
+        String sql = "SELECT d.calle FROM Direcciones d " +
+                     "JOIN Personas_Direcciones pd ON d.id = pd.id_direccion " +
+                     "WHERE pd.id_persona = ?";
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, p.getId());
+            ResultSet rs = ps.executeQuery();
+            while (rs.next()) {
+                p.setDireccion(rs.getString("calle"));
+            }
+        }
     }
 }

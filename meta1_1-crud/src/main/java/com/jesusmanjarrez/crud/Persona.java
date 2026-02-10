@@ -6,14 +6,20 @@ import java.util.List;
 public class Persona {
     private int id;
     private String nombre;
-    private String direccion;
+    private List<String> direcciones;
     private List<String> telefonos;
 
-    public Persona(String nombre, String direccion)
+    public Persona(String nombre)
     {
         this.nombre = nombre;
-        this.direccion = direccion;
+        this.direcciones = new ArrayList<>();
         this.telefonos = new ArrayList<>();
+    }
+
+    public Persona(String nombre, List<String> direcciones, List<String> telefonos) {
+        this.nombre = nombre;
+        this.direcciones = direcciones != null ? direcciones : new ArrayList<>();
+        this.telefonos = telefonos != null ? telefonos : new ArrayList<>();
     }
 
     public int getId()
@@ -36,14 +42,14 @@ public class Persona {
         this.nombre = nombre;
     }
 
-    public String getDireccion()
+    public List<String> getDirecciones()
     {
-        return direccion;
+        return direcciones;
     }
 
     public void setDireccion(String direccion)
     {
-        this.direccion = direccion;
+        this.direcciones.add(direccion);
     }
 
     public List<String> getTelefonos()
