@@ -25,7 +25,7 @@ public class Controlador {
     @FXML private TableColumn<Persona, Void> colAcciones;
     @FXML private TableColumn<Persona, String> colTelefonos;
 
-    private PersonaDatos personaSeleccionada = new PersonaDatos();
+    private PersonaValidarDatos personaService = ServiceFactory.getPersonaService();
 
     //Se ejecuta al abirr la pestania
     public void initialize() {
@@ -54,22 +54,9 @@ public class Controlador {
 
     @FXML
     public void cargarDatos() {
-        ObservableList<Persona> listaOb = FXCollections.observableArrayList(personaSeleccionada.listarTodo());
+        ObservableList<Persona> listaOb = FXCollections.observableArrayList(personaService.obtenerTodas());
         tablaPersonas.setItems(listaOb);
     }
-
-    @FXML
-    public void eliminarPersona() {
-        Persona seleccionada = tablaPersonas.getSelectionModel().getSelectedItem();
-        
-        if (seleccionada != null) {
-            if (personaSeleccionada.eliminar(seleccionada.getId())) {
-                lblStatus.setText("Eliminado correctamente");
-                cargarDatos();
-            }
-        } 
-    }
-
 
     private void configurarBotonesAcciones() {
     colAcciones.setCellFactory(param -> new TableCell<>() {
@@ -112,7 +99,7 @@ public class Controlador {
                 alert.setHeaderText("¿Estas seguro de eliminar a " + p.getNombre() + "?");
 
                 if (alert.showAndWait().get() == ButtonType.OK) {
-                    if (personaSeleccionada.eliminar(p.getId())) {
+                    if (personaService.eliminarPersona(p.getId())) {
                         cargarDatos();
                         lblStatus.setText("Registro eliminado.");
                     } else {

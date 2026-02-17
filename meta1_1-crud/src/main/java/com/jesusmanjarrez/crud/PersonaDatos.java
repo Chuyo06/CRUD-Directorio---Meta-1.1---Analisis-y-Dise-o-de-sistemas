@@ -4,15 +4,24 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-public class PersonaDatos {
+public class PersonaDatos implements PersonaAcciones
+{
+
+        private final ConexionBD dbConnection;
+
+        public PersonaDatos(ConexionBD dbConnection)
+        {
+            this.dbConnection = dbConnection;
+        }
 
     //Crear una persona con su informacion en la BD
+    @Override
     public boolean insertar(Persona persona) {
         String sqlQueryP = "INSERT INTO Personas (nombre) VALUES (?)";
         String sqlQueryT = "INSERT INTO Telefonos (telefono, id_persona) VALUES (?, ?)";
         String sqlQueryPD = "INSERT INTO Personas_Direcciones (id_persona, id_direccion) VALUES (?, ?)";
 
-        try (Connection con = Conexion.getConexion()) {
+        try (Connection con = dbConnection.getConnection()) {
             con.setAutoCommit(false); 
 
             PreparedStatement psP = con.prepareStatement(sqlQueryP, Statement.RETURN_GENERATED_KEYS);
@@ -28,6 +37,7 @@ public class PersonaDatos {
                 con.rollback();
                 return false;
             }
+
             if (!persona.getTelefonos().isEmpty()) {
                 try (PreparedStatement psT = con.prepareStatement(sqlQueryT)) {
                     for (String tel : persona.getTelefonos()) {
@@ -61,10 +71,11 @@ public class PersonaDatos {
     }
 
     //Leer la informacion de la BD
+@Override
 public List<Persona> listarTodo() {
     List<Persona> lista = new ArrayList<>();
     String sql = "SELECT * FROM Personas";
-    try (Connection con = Conexion.getConexion();
+    try (Connection con = dbConnection.getConnection();
          Statement st = con.createStatement();
          ResultSet rs = st.executeQuery(sql)) {
         
@@ -79,6 +90,7 @@ while (rs.next()) {
     return lista;
 }
     //Actualizar alguna persona mediante su id en la BD
+    @Override
     public boolean actualizar(Persona p) {
     String sqlUpdateP = "UPDATE Personas SET nombre = ? WHERE id = ?";
     String sqlDeleteT = "DELETE FROM Telefonos WHERE id_persona = ?";
@@ -86,7 +98,7 @@ while (rs.next()) {
     String sqlInsertT = "INSERT INTO Telefonos (telefono, id_persona) VALUES (?, ?)";
     String sqlInsertRelD = "INSERT INTO Personas_Direcciones (id_persona, id_direccion) VALUES (?, ?)";
 
-    try (Connection con = Conexion.getConexion()) {
+    try (Connection con = dbConnection.getConnection()) {
         con.setAutoCommit(false); 
 
         try (PreparedStatement psP = con.prepareStatement(sqlUpdateP)) {
@@ -130,10 +142,11 @@ while (rs.next()) {
     }
 }
     //Eliminar la infromacion de la persona de la BD
+    @Override
     public boolean eliminar(int id) {
         String sqlquery = "DELETE FROM Personas WHERE id = ?";
 
-        try (Connection con = Conexion.getConexion() ;
+        try (Connection con = dbConnection.getConnection();
             PreparedStatement ps = con.prepareStatement(sqlquery)){
 
                 ps.setInt(1,id);

@@ -18,7 +18,7 @@ public class FormularioControlodar {
 private List<TextField> listaInputsDirecciones = new ArrayList<>();
 private List<TextField> listaInputsTels = new ArrayList<>(); 
     
-    private PersonaDatos personaNueva = new PersonaDatos();
+    private PersonaValidarDatos validador = ServiceFactory.getPersonaService();
 
     private Persona personaSeleccionada;
     private boolean esEdicion = false;
@@ -65,9 +65,9 @@ public void guardarDesdeModal(ActionEvent event) {
         }
     }
 
-    if (personaNueva.actualizar(personaSeleccionada)) {
-        cancelar(event);
-    }
+    if (validador.actualizarPersona(personaSeleccionada)) {
+                cancelar(event);
+            }
     } else {
         Persona p = new Persona(txtNombre.getText());
         
@@ -86,8 +86,10 @@ for (TextField tf : listaInputsDirecciones) {
                 }
             }
 
-        if (personaNueva.insertar(p)) cancelar(event);
+        if (validador.guardarPersona(p)) {
+                cancelar(event);
     }
+}
 }
 
 @FXML
